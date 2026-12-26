@@ -54,28 +54,15 @@ static char *build_candidate(const char *dir, const char *cmd)
 }
 
 /**
- * find_in_path - Resolve a command to an executable path
- * @cmd: Command name or explicit path
+ * scan_path - Scan colon-separated PATH directories for an executable
+ * @cmd: Command name without '/'
+ * @path_env: Value of PATH environment variable
  *
  * Return: Newly allocated executable path, or NULL if not found
  */
-char *find_in_path(const char *cmd)
+static char *scan_path(const char *cmd, const char *path_env)
 {
-	char *path_env, *copy, *start, *colon, *candidate;
-
-	if (cmd == NULL || *cmd == '\0')
-		return (NULL);
-
-	if (strchr(cmd, '/') != NULL)
-	{
-		if (access(cmd, F_OK) == 0)
-			return (strdup(cmd));
-		return (NULL);
-	}
-
-	path_env = get_env_value("PATH");
-	if (path_env == NULL || *path_env == '\0')
-		return (NULL);
+	char *copy, *start, *colon, *candidate;
 
 	copy = strdup(path_env);
 	if (copy == NULL)
@@ -87,7 +74,6 @@ char *find_in_path(const char *cmd)
 		colon = strchr(start, ':');
 		if (colon != NULL)
 			*colon = '\0';
-
 		candidate = build_candidate(start, cmd);
 		if (candidate != NULL && access(candidate, X_OK) == 0)
 		{
@@ -95,12 +81,34 @@ char *find_in_path(const char *cmd)
 			return (candidate);
 		}
 		free(candidate);
-
 		if (colon == NULL)
 			break;
 		start = colon + 1;
 	}
-
 	free(copy);
 	return (NULL);
+}
+
+/**
+ * find_in_path - Resolve a command to an executable path
+ * @cmd: Command name or explicit path
+ *
+ * Return: Newly allocated executable path, or NULL if not found
+ */
+char *find_in_path(const char *cmd)
+{
+	char *path_env;
+
+	if (cmd == NULL || *cmd == '\0')
+		return (NULL);
+	if (strchr(cmd, '/') != NULL)
+	{
+		if (access(cmd, F_OK) == 0)
+			return (strdup(cmd));
+		return (NULL);
+	}
+	path_env = get_env_value("PATH");
+	if (path_env == NULL || *path_env == '\0')
+		return (NULL);
+	return (scan_path(cmd, path_env));
 }
